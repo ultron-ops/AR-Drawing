@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AR Drawing</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000000;
+      touch-action: none;
+    }
+
+    #camera {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    #overlay-wrap {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) translate(0px, 0px) rotate(0deg) scale(1);
+      transform-origin: center center;
+      z-index: 2;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    #overlay-img {
+      display: none;
+      max-width: 85vw;
+      max-height: 75vh;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    #top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .btn {
+      pointer-events: auto;
+      background: rgba(20, 20, 20, 0.78);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      background: rgba(60, 60, 60, 0.9);
+    }
+
+    #bottom-panel {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 10;
+      background: rgba(18, 18, 18, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .label {
+      font-size: 12px;
+      color: #dcdcdc;
+      min-width: 96px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: #ffffff;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .actions .btn {
+      flex: 1;
+      min-width: 72px;
+      text-align: center;
+      padding: 9px 8px;
+      font-size: 12px;
+    }
+
+    #unlock-btn {
+      display: none;
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      background: rgba(25, 25, 25, 0.88);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    #status-box {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 156px;
+      z-index: 30;
+      background: rgba(0, 0, 0, 0.75);
+      color: #ff9e9e;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    #file-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <video id="camera" autoplay playsinline muted></video>
+    <div id="overlay-wrap">
+      <img id="overlay-img" alt="Overlay" />
+    </div>
+  </div>
+
+  <div id="top-bar">
+    <button class="btn" id="pick-btn" type="button">Выбрать фото</button>
+    <button class="btn" id="cam-btn" type="button">Камера</button>
+    <button class="btn" id="lock-btn" type="button">Блок</button>
+  </div>
+
+  <div id="status-box"></div>
+
+  <div id="bottom-panel">
+    <div class="row">
+      <span class="label" id="opacity-label">Прозрачность: 45%</span>
+      <input id="opacity-slider" type="range" min="5" max="100" value="45" />
+    </div>
+    <div class="row">
+      <span class="label" id="scale-label">Размер: 100%</span>
+      <input id="scale-slider" type="range" min="20" max="300" value="100" />
+    </div>
+    <div class="row">
+      <span class="label" id="rotate-label">Поворот: 0°</span>
+      <input id="rotate-slider" type="range" min="-180" max="180" value="0" />
+    </div>
+    <div class="actions">
+      <button class="btn" id="flip-x-btn" type="button">Отр. Х</button>
+      <button class="btn" id="flip-y-btn" type="button">Отр. Y</button>
+      <button class="btn" id="reset-btn" type="button">Сброс</button>
+    </div>
+  </div>
+
+  <button id="unlock-btn" type="button">Разблокировать</button>
+  <input id="file-input" type="file" accept="image/*" />
+
+  <script>
+    const statusBox = document.getElementById('status-box');
+    function showError(msg) {
+      statusBox.style.display = 'block';
+      statusBox.textContent = msg;
+    }
+
+    window.addEventListener('error', (e) => {
+      showError('JS ошибка: ' + e.message + ' (строка ' + (e.lineno || '?') + ')');
+    });
+
+    window.addEventListener('unhandledrejection', (e) => {
+      const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+      showError('Ошибка promise: ' + reason);
+    });
+
+    const stage = document.getElementById('stage');
+    const video = document.getElementById('camera');
+    const overlayWrap = document.getElementById('overlay-wrap');
+    const overlayImg = document.getElementById('overlay-img');
+
+    const pickBtn = document.getElementById('pick-btn');
+    const camBtn = document.getElementById('cam-btn');
+    const lockBtn = document.getElementById('lock-btn');
+    const unlockBtn = document.getElementById('unlock-btn');
+    const fileInput = document.getElementById('file-input');
+
+    const opacitySlider = document.getElementById('opacity-slider');
+    const scaleSlider = document.getElementById('scale-slider');
+    const rotateSlider = document.getElementById('rotate-slider');
+
+    const opacityLabel = document.getElementById('opacity-label');
+    const scaleLabel = document.getElementById('scale-label');
+    const rotateLabel = document.getElementById('rotate-label');
+
+    const flipXBtn = document.getElementById('flip-x-btn');
+    const flipYBtn = document.getElementById('flip-y-btn');
+    const resetBtn = document.getElementById('reset-btn');
+
+    let facingMode = 'environment';
+    let currentStream = null;
+    let locked = false;
+
+    let state = {
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotate: 0,
+      opacity: 0.45,
+      flipX: 1,
+      flipY: 1
+    };
+
+    function applyTransform() {
+      overlayWrap.style.transform =
+        `translate(-50%, -50%) translate(${state.x}px, ${state.y}px) rotate(${state.rotate}deg) scale(${state.scale * state.flipX}, ${state.scale * state.flipY})`;
+      overlayImg.style.opacity = String(state.opacity);
+
+      opacityLabel.textContent = `Прозрачность: ${Math.round(state.opacity * 100)}%`;
+      scaleLabel.textContent = `Размер: ${Math.round(state.scale * 100)}%`;
+      rotateLabel.textContent = `Поворот: ${Math.round(state.rotate)}°`;
+    }
+
+    async function startCamera(mode) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showError('Камера недоступна в этом WebView (нет getUserMedia)');
+        return;
+      }
+
+      if (currentStream) {
+        currentStream.getTracks().forEach((t) => t.stop());
+        currentStream = null;
+      }
+
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: mode } },
+          audio: false
+        });
+        video.srcObject = currentStream;
+        await video.play();
+        video.style.transform = mode === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
+        statusBox.style.display = 'none';
+      } catch (err) {
+        showError('Не удалось запустить камеру: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    pickBtn.addEventListener('click', () => {
+      if (!locked) fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        overlayImg.src = String(reader.result || '');
+        overlayImg.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+      fileInput.value = '';
+    });
+
+    camBtn.addEventListener('click', () => {
+      if (locked) return;
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      startCamera(facingMode);
+    });
+
+    lockBtn.addEventListener('click', () => {
+      locked = true;
+      document.getElementById('top-bar').style.display = 'none';
+      document.getElementById('bottom-panel').style.display = 'none';
+      unlockBtn.style.display = 'block';
+    });
+
+    unlockBtn.addEventListener('click', () => {
+      locked = false;
+      unlockBtn.style.display = 'none';
+      document.getElementById('top-bar').style.display = 'flex';
+      document.getElementById('bottom-panel').style.display = 'flex';
+    });
+
+    opacitySlider.addEventListener('input', () => {
+      state.opacity = Number(opacitySlider.value) / 100;
+      applyTransform();
+    });
+
+    scaleSlider.addEventListener('input', () => {
+      state.scale = Number(scaleSlider.value) / 100;
+      applyTransform();
+    });
+
+    rotateSlider.addEventListener('input', () => {
+      state.rotate = Number(rotateSlider.value);
+      applyTransform();
+    });
+
+    flipXBtn.addEventListener('click', () => {
+      if (locked) return;
+      state.flipX *= -1;
+      applyTransform();
+    });
+
+    flipYBtn.addEventListener('click', () => {
+      if (locked) return;
+      state.flipY *= -1;
+      applyTransform();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      if (locked) return;
+      state.x = 0;
+      state.y = 0;
+      state.scale = 1;
+      state.rotate = 0;
+      state.opacity = 0.45;
+      state.flipX = 1;
+      state.flipY = 1;
+
+      opacitySlider.value = '45';
+      scaleSlider.value = '100';
+      rotateSlider.value = '0';
+      applyTransform();
+    });
+
+    let pointers = new Map();
+    let lastCenter = null;
+    let lastDist = null;
+    let lastAngle = null;
+
+    function getTouchMetrics(pts) {
+      const arr = Array.from(pts.values());
+      if (arr.length === 1) {
+        return { cx: arr[0].x, cy: arr[0].y, dist: 0, angle: 0 };
+      }
+      const dx = arr[1].x - arr[0].x;
+      const dy = arr[1].y - arr[0].y;
+      return {
+        cx: (arr[0].x + arr[1].x) / 2,
+        cy: (arr[0].y + arr[1].y) / 2,
+        dist: Math.hypot(dx, dy),
+        angle: Math.atan2(dy, dx) * (180 / Math.PI)
+      };
+    }
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (locked) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const m = getTouchMetrics(pointers);
+      lastCenter = { x: m.cx, y: m.cy };
+      lastDist = m.dist;
+      lastAngle = m.angle;
+    });
+
+    stage.addEventListener('pointermove', (e) => {
+      if (locked || !pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const m = getTouchMetrics(pointers);
+
+      if (lastCenter) {
+        state.x += m.cx - lastCenter.x;
+        state.y += m.cy - lastCenter.y;
+      }
+
+      if (pointers.size >= 2 && lastDist && m.dist > 0) {
+        const ratio = m.dist / lastDist;
+        state.scale = Math.min(3, Math.max(0.2, state.scale * ratio));
+        scaleSlider.value = String(Math.round(state.scale * 100));
+
+        let deltaAngle = m.angle - lastAngle;
+        if (deltaAngle > 180) deltaAngle -= 360;
+        if (deltaAngle < -180) deltaAngle += 360;
+        state.rotate += deltaAngle;
+        if (state.rotate > 180) state.rotate -= 360;
+        if (state.rotate < -180) state.rotate += 360;
+        rotateSlider.value = String(Math.round(state.rotate));
+      }
+
+      lastCenter = { x: m.cx, y: m.cy };
+      lastDist = m.dist;
+      lastAngle = m.angle;
+      applyTransform();
+    });
+
+    function endPointer(e) {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 0) {
+        lastCenter = null;
+        lastDist = null;
+        lastAngle = null;
+      } else {
+        const m = getTouchMetrics(pointers);
+        lastCenter = { x: m.cx, y: m.cy };
+        lastDist = m.dist;
+        lastAngle = m.angle;
+      }
+    }
+
+    stage.addEventListener('pointerup', endPointer);
+    stage.addEventListener('pointercancel', endPointer);
+
+    applyTransform();
+    startCamera(facingMode);
+  </script>
+</body>
+</html>
