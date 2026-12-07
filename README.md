@@ -1,0 +1,1 @@
+Draw using your phone camera as a blueprint — no ads, no animations, no coins. Code written with Google Gemini and built in Android Studio following its instructions. Made by a non-coder, so bugs are possible. Provided "as is" without warranties — use at your own risk.
